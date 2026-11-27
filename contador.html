@@ -54,7 +54,7 @@
 <div class="app">
   <header>
     <small>Mundo Inmobiliario</small>
-    <h1>Consultas desde los anuncios</h1>
+    <h1>Consultas del bot</h1>
     <p>Cuántas personas pasan por cada paso del bot</p>
   </header>
   <main id="lista"><p class="aviso">Cargando…</p></main>
@@ -62,25 +62,45 @@
 </div>
 <script>
 const NOMBRES = {
+  "general":"Consultas generales (redes, web, cartel)",
   "virasoro-8b":"Virasoro 8° B · 3 ambientes",
   "virasoro-9a":"Virasoro 9° A · 4 ambientes",
   "virasoro-10a":"Virasoro 10° A · 3 ambientes",
   "san-jose":"Monoambiente San José",
   "ph-floresta":"PH en Floresta"
 };
-const PASOS = ["Entraron al bot","Respondieron la opción de compra","Respondieron el tiempo de mudanza","Dejaron su nombre","Tocaron “Enviar por WhatsApp”"];
+/* Orden de la API: entro, eligio, pago, mudanza, nombre, whatsapp */
+const PASOS_GENERAL = [[0,"Entraron al bot"],[1,"Eligieron qué consulta hacer"],[4,"Completaron la consulta"],[5,"Tocaron “Enviar por WhatsApp”"]];
+const PASOS_ANUNCIO = [[0,"Entraron al bot"],[2,"Respondieron la opción de compra"],[3,"Respondieron el tiempo de mudanza"],[4,"Dejaron su nombre"],[5,"Tocaron “Enviar por WhatsApp”"]];
+const TIPOS = { tasar:"Tasación", alquilar:"Alquiler", comprar:"Compra", publicada:"Propiedad publicada", otra:"Otra consulta" };
+const ORIGENES = { instagram:"Instagram", facebook:"Facebook", google:"Google", web:"Web", cartel:"Cartel", anuncio:"Anuncio" };
 const lista = document.getElementById("lista");
 
-function tarjeta(clave, valores){
-  const nums = Object.values(valores);
+function desglose(titulo, datos, nombres, clave){
+  const filas = Object.entries(datos || {}).map(([k,m])=>[nombres[k]||k, m[clave]||0, m.whatsapp||0]).filter(f=>f[1]||f[2]);
+  if(!filas.length) return null;
+  const d = document.createElement("div"); d.className = "paso";
+  const h = document.createElement("p"); h.className = "sub"; h.textContent = titulo; d.appendChild(h);
+  filas.sort((x,y)=>y[1]-x[1]).forEach(([n,a,w])=>{
+    const f = document.createElement("div"); f.className = "fila";
+    const sp = document.createElement("span"); sp.textContent = n;
+    const b = document.createElement("b"); b.textContent = `${a.toLocaleString("es-AR")} · ${w.toLocaleString("es-AR")} a WhatsApp`;
+    f.append(sp, b); d.appendChild(f);
+  });
+  return d;
+}
+
+function tarjeta(clave, bloque){
+  const nums = Object.values(bloque.total || {});
+  const pasos = clave === "general" ? PASOS_GENERAL : PASOS_ANUNCIO;
   const base = Math.max(nums[0] || 0, 1);
   const t = document.createElement("section"); t.className = "tarjeta";
   const h = document.createElement("h2"); h.textContent = NOMBRES[clave] || clave;
   const s = document.createElement("p"); s.className = "sub"; s.textContent = "Total desde que se activó el contador";
   t.append(h, s);
-  PASOS.forEach((nombre,i)=>{
-    const n = nums[i] || 0;
-    const d = document.createElement("div"); d.className = "paso" + (i===PASOS.length-1 ? " final" : "");
+  pasos.forEach(([idx,nombre],i)=>{
+    const n = nums[idx] || 0;
+    const d = document.createElement("div"); d.className = "paso" + (i===pasos.length-1 ? " final" : "");
     const f = document.createElement("div"); f.className = "fila";
     const sp = document.createElement("span"); sp.textContent = nombre;
     const b = document.createElement("b"); b.textContent = n.toLocaleString("es-AR");
@@ -89,9 +109,13 @@ function tarjeta(clave, valores){
     const i2 = document.createElement("i"); i2.style.width = Math.round(n / base * 100) + "%";
     br.appendChild(i2); d.append(f, br); t.appendChild(d);
   });
+  const porTipo = desglose("Por tipo de consulta (eligieron · enviaron)", bloque.por_tipo_de_consulta, TIPOS, "eligio");
+  const porOrigen = desglose("Por origen (entraron · enviaron)", bloque.por_origen, ORIGENES, "entro");
+  if(porTipo) t.appendChild(porTipo);
+  if(porOrigen) t.appendChild(porOrigen);
   const r = document.createElement("p"); r.className = "resumen";
-  const ent = nums[0] || 0, wa = nums[4] || 0;
-  r.innerHTML = !ent ? "Todavía no entró nadie desde el anuncio."
+  const ent = nums[0] || 0, wa = nums[5] || 0;
+  r.innerHTML = !ent ? "Todavía no entró nadie por acá."
     : ent < 30 ? "Todavía hay pocos datos para sacar conclusiones. Con 30 personas o más, acá vas a ver el porcentaje."
     : `De cada 100 personas que entran, <strong>${Math.round(wa/ent*100)}</strong> tocan “Enviar por WhatsApp”.`;
   t.appendChild(r);
@@ -104,7 +128,7 @@ async function cargar(){
     const datos = await r.json();
     if(!r.ok) throw new Error(datos.error || "error");
     lista.innerHTML = "";
-    const claves = Object.keys(datos).filter(k => k==="virasoro-8b" || Object.values(datos[k]).some(v=>v>0));
+    const claves = Object.keys(datos).filter(k => k==="general" || Object.values(datos[k].total || {}).some(v=>v>0));
     claves.forEach(k => lista.appendChild(tarjeta(k, datos[k])));
     document.getElementById("hora").textContent = "Actualizado a las " + new Date().toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
   }catch(e){
