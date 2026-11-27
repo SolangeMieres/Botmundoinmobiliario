@@ -235,10 +235,11 @@ const PROP_DATOS = PROPIEDADES[(QS.get("prop")||"").toLowerCase()] || LIBRE;
 const PROP = PROP_DATOS ? PROP_DATOS.texto : null;
 const RESPONSABLE = PROP_DATOS && PROP_DATOS.responsable ? DISPONIBLES.find(p=>p.nombre===PROP_DATOS.responsable) : null;
 if(RESPONSABLE) ASIGNADO = RESPONSABLE; else pedirTurno();
-const PROP_CLAVE = LIBRE ? "otras" : (new URLSearchParams(location.search).get("prop")||"").toLowerCase();
+const slug = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50);
+const PROP_CLAVE = LIBRE ? (LIBRE.alquiler ? "alq-" : "ven-") + slug(LIBRE.texto) : (new URLSearchParams(location.search).get("prop")||"").toLowerCase();
 function registrar(paso){
   if(!PROP_DATOS || new URLSearchParams(location.search).has("prueba")) return;
-  const url = `/api/evento?prop=${encodeURIComponent(PROP_CLAVE)}&paso=${paso}`;
+  const url = `/api/evento?prop=${encodeURIComponent(PROP_CLAVE)}&paso=${paso}` + (LIBRE && paso==="entro" ? `&n=${encodeURIComponent(LIBRE.texto)}` : "");
   try{ fetch(url,{ keepalive:true, cache:"no-store" }).catch(()=>{ try{ navigator.sendBeacon && navigator.sendBeacon(url); }catch(e){} }); }
   catch(e){ try{ navigator.sendBeacon && navigator.sendBeacon(url); }catch(e2){} }
 }

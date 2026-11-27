@@ -68,9 +68,9 @@ const NOMBRES = {
   "san-jose":"Monoambiente San José",
   "ph-floresta":"PH en Floresta",
   "castelli":"PH Castelli 1754 · Alquiler",
-  "balbin":"Balbín 2566 1° B · Alquiler",
-  "otras":"Otras propiedades (links del generador)"
+  "balbin":"Balbín 2566 1° B · Alquiler"
 };
+let EXTRA = {};
 const PASOS_ALQ = ["Entraron al bot","Respondieron la garantía","Respondieron cuántas personas","Dejaron su nombre","Tocaron “Enviar por WhatsApp”"];
 const PASOS = ["Entraron al bot","Respondieron la opción de compra","Respondieron el tiempo de mudanza","Dejaron su nombre","Tocaron “Enviar por WhatsApp”"];
 const lista = document.getElementById("lista");
@@ -79,10 +79,10 @@ function tarjeta(clave, valores){
   const nums = Object.values(valores);
   const base = Math.max(nums[0] || 0, 1);
   const t = document.createElement("section"); t.className = "tarjeta";
-  const h = document.createElement("h2"); h.textContent = NOMBRES[clave] || clave;
+  const h = document.createElement("h2"); h.textContent = NOMBRES[clave] || (EXTRA[clave] ? EXTRA[clave] + (clave.startsWith("alq-") ? " · Alquiler" : " · Venta") : clave);
   const s = document.createElement("p"); s.className = "sub"; s.textContent = "Total desde que se activó el contador";
   t.append(h, s);
-  (["castelli","balbin"].includes(clave) ? PASOS_ALQ : PASOS).forEach((nombre,i)=>{
+  ((["castelli","balbin"].includes(clave) || clave.startsWith("alq-")) ? PASOS_ALQ : PASOS).forEach((nombre,i)=>{
     const n = nums[i] || 0;
     const d = document.createElement("div"); d.className = "paso" + (i===PASOS.length-1 ? " final" : "");
     const f = document.createElement("div"); f.className = "fila";
@@ -107,6 +107,7 @@ async function cargar(){
     const r = await fetch("/api/evento?prop=todas", { cache:"no-store" });
     const datos = await r.json();
     if(!r.ok) throw new Error(datos.error || "error");
+    EXTRA = datos._nombres || {}; delete datos._nombres;
     lista.innerHTML = "";
     const claves = Object.keys(datos).filter(k => k==="virasoro-8b" || Object.values(datos[k]).some(v=>v>0));
     claves.forEach(k => lista.appendChild(tarjeta(k, datos[k])));
