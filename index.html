@@ -215,18 +215,20 @@ const RESPONSABLE = PROP_DATOS && PROP_DATOS.responsable ? DISPONIBLES.find(p=>p
 if(RESPONSABLE) ASIGNADO = RESPONSABLE; else pedirTurno();
 const PROP_CLAVE = (new URLSearchParams(location.search).get("prop")||"").toLowerCase();
 function registrar(paso){
-  if(!PROP_DATOS || new URLSearchParams(location.search).has("prueba")) return;
-  const url = `/api/evento?prop=${encodeURIComponent(PROP_CLAVE)}&paso=${paso}`;
+  const q = new URLSearchParams(location.search);
+  if(q.has("prueba")) return;
+  const url = `/api/evento?prop=${encodeURIComponent(PROP_CLAVE && PROP_DATOS ? PROP_CLAVE : "general")}`
+    + `&paso=${paso}&flujo=${encodeURIComponent(flujo || "")}&desde=${encodeURIComponent((q.get("desde") || "").toLowerCase())}`;
   try{ fetch(url,{ keepalive:true, cache:"no-store" }).catch(()=>{ try{ navigator.sendBeacon && navigator.sendBeacon(url); }catch(e){} }); }
   catch(e){ try{ navigator.sendBeacon && navigator.sendBeacon(url); }catch(e2){} }
 }
-registrar("entro");
 function nuevaAsignacion(){ if(RESPONSABLE){ ASIGNADO = RESPONSABLE; } else { ASIGNADO = sorteo(); pedirTurno(); } }
 
 /* Estado: flujo elegido + respuestas en orden */
 const FLUJO_PROP = PROP ? (RESPONSABLE ? "anuncio" : "publicada") : null;
 let flujo = FLUJO_PROP;
 let historial = PROP ? [{ clave:"propiedad", valor:PROP }] : []; // [{clave, valor}]
+registrar("entro");
 
 const chat = document.getElementById("chat");
 const panel = document.getElementById("panel");
@@ -274,7 +276,7 @@ function render(){
   }
 
   if(!flujo){
-    opciones(Object.entries(FLUJOS).filter(([k])=>k!=="anuncio").map(([k,f])=>({ texto:f.etiqueta, accion:()=>{ flujo=k; historial=[]; render(); } })));
+    opciones(Object.entries(FLUJOS).filter(([k])=>k!=="anuncio").map(([k,f])=>({ texto:f.etiqueta, accion:()=>{ flujo=k; historial=[]; registrar("eligio"); render(); } })));
   } else {
     const p = siguientePaso();
     if(p){
@@ -289,7 +291,7 @@ function render(){
   requestAnimationFrame(()=>{ chat.scrollTop = chat.scrollHeight; });
 }
 
-function responder(clave, valor){ historial.push({ clave, valor }); if(flujo===FLUJO_PROP && ["pago","mudanza","nombre"].includes(clave)) registrar(clave); render(); }
+function responder(clave, valor){ historial.push({ clave, valor }); if(clave==="nombre" || (flujo===FLUJO_PROP && ["pago","mudanza"].includes(clave))) registrar(clave); render(); }
 
 function opciones(lista){
   const g = document.createElement("div");
