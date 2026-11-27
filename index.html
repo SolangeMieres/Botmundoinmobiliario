@@ -40,6 +40,7 @@
     flex:1; overflow-y:auto; padding:20px 16px 12px;
     display:flex; flex-direction:column; gap:10px;
   }
+  .msg.info{ white-space:pre-line; line-height:1.5; }
   .msg{ max-width:86%; padding:11px 14px; border-radius:16px; font-size:15.5px; }
   .ella{ align-self:flex-start; background:var(--burbuja); border:1px solid var(--linea); border-bottom-left-radius:5px; }
   .vos{ align-self:flex-end; background:var(--rojo); color:#fff; border-bottom-right-radius:5px; }
@@ -185,6 +186,14 @@ const FLUJOS = {
       { clave:"mudanza", pregunta:"¿Cuál es tu tiempo estimado de mudanza?", opciones:["Inmediato","Dentro de 1 a 3 meses","Dentro de 3 a 6 meses","Sin fecha definida"] }
     ]
   },
+  alquilerProp: {
+    etiqueta: "Me interesa este alquiler", titulo: "Alquiler del anuncio",
+    pasos: [
+      { clave:"propiedad", pregunta:"Esta es la propiedad que viste:", texto:"Link o dirección" },
+      { clave:"garantia", pregunta:"¿Con qué garantía contás?", opciones:["Garantía propietaria","Seguro de caución","Recibo de sueldo","No tengo garantía"] },
+      { clave:"personas", pregunta:"¿Cuántas personas vivirían?", opciones:["1 persona","2 personas","3 personas","4 personas","Más de 4"] }
+    ]
+  },
   otra: {
     etiqueta: "Otra consulta", titulo: "Otra consulta",
     pasos: [
@@ -193,7 +202,7 @@ const FLUJOS = {
   }
 };
 
-const ROTULOS = { tipo:"Propiedad", zona:"Zona", motivo:"Motivo", uso:"Busca", ambientes:"Ambientes", rubro:"Rubro", garantia:"Garantía", propiedad:"Propiedad", pago:"Opción de compra", mudanza:"Mudanza estimada", mensaje:"Consulta", nombre:"Nombre" };
+const ROTULOS = { tipo:"Propiedad", zona:"Zona", motivo:"Motivo", uso:"Busca", ambientes:"Ambientes", rubro:"Rubro", garantia:"Garantía", propiedad:"Propiedad", pago:"Opción de compra", mudanza:"Mudanza estimada", mensaje:"Consulta", personas:"Personas", nombre:"Nombre" };
 
 const ORIGENES = { instagram:"Instagram", facebook:"Facebook", google:"Google", web:"la web", cartel:"el cartel", anuncio:"un anuncio de Instagram" };
 const origen = ORIGENES[(new URLSearchParams(location.search).get("desde")||"").toLowerCase()] || "las redes";
@@ -204,31 +213,43 @@ const origen = ORIGENES[(new URLSearchParams(location.search).get("desde")||"").
    Si no lo ponés, la consulta va por turno entre todos. */
 const PROPIEDADES = {
   "ph-floresta":  { texto:"PH en Floresta, 3 ambientes, U$S 109.000 (MD15719)" },
-  "virasoro-8b":  { texto:"Virasoro al 900, Caballito · 3 ambientes (8° B)", responsable:"Andrea" },
-  "virasoro-9a":  { texto:"Virasoro al 900, Caballito · 4 ambientes con terraza (9° A)", responsable:"Andrea" },
-  "virasoro-10a": { texto:"Virasoro al 900, Caballito · 3 ambientes (10° A)", responsable:"Andrea" },
-  "san-jose":     { texto:"Monoambiente en San José al 300", responsable:"Andrea" }
+  "virasoro-8b":  { texto:"Virasoro al 900, Caballito · 3 ambientes, 8° piso contrafrente · U$S 265.000", responsable:"Andrea" },
+  "virasoro-9a":  { texto:"Virasoro al 900, Caballito · 4 ambientes al frente con terraza (9° A) · U$S 353.000", responsable:"Andrea" },
+  "virasoro-10a": { texto:"Virasoro al 900, Caballito · 3 ambientes al frente (10° A) · U$S 189.000", responsable:"Andrea" },
+  "san-jose":     { texto:"Monoambiente en San José al 300", responsable:"Andrea" },
+  /* Alquileres: "alquiler:true" hace que el bot pregunte garantía y personas.
+     "info" se muestra antes de las preguntas (precio, ubicación, requisitos). */
+  "castelli": { texto:"PH 2 ambientes en alquiler · Castelli 1754, San Martín", responsable:"Andrea", alquiler:true,
+    info:"📍 Castelli 1754, San Martín (cerca de zona Lourdes)\n✅ Sin expensas · Patio propio de 20 m² · Acepta 1 mascota\n👥 Máximo 2 personas\n📄 Requisitos: garantía propietaria y demostración de ingresos, o seguro de caución FINAER." },
+  "balbin":   { texto:"Depto 3 ambientes en alquiler · Balbín 2566 1° B, San Martín", responsable:"Andrea", alquiler:true,
+    info:"📍 Balbín 2566, 1° B, San Martín (primer piso por escalera)\n✅ Balcón y patio de 20 m² · 2 dormitorios con placard\n👥 Máximo 4 personas\n📄 Requisitos: garantía propietaria o seguro de caución FINAER." }
 };
-const PROP_DATOS = PROPIEDADES[(new URLSearchParams(location.search).get("prop")||"").toLowerCase()];
+/* Link armado (sin cargar la propiedad acá): ?desde=anuncio&t=alquiler|venta&p=Propiedad&precio=...&i=Datos
+   Lo genera generador.html. Siempre lo atiende Andrea. */
+const QS = new URLSearchParams(location.search);
+const LIBRE = !PROPIEDADES[(QS.get("prop")||"").toLowerCase()] && QS.get("p")
+  ? { texto:QS.get("p").slice(0,160), responsable:"Andrea", alquiler:QS.get("t")==="alquiler",
+      info:[QS.get("precio") ? "💰 "+QS.get("precio").slice(0,80) : "", (QS.get("i")||"").slice(0,600)].filter(Boolean).join("\n") }
+  : null;
+const PROP_DATOS = PROPIEDADES[(QS.get("prop")||"").toLowerCase()] || LIBRE;
 const PROP = PROP_DATOS ? PROP_DATOS.texto : null;
 const RESPONSABLE = PROP_DATOS && PROP_DATOS.responsable ? DISPONIBLES.find(p=>p.nombre===PROP_DATOS.responsable) : null;
 if(RESPONSABLE) ASIGNADO = RESPONSABLE; else pedirTurno();
-const PROP_CLAVE = (new URLSearchParams(location.search).get("prop")||"").toLowerCase();
+const PROP_CLAVE = LIBRE ? "otras" : (new URLSearchParams(location.search).get("prop")||"").toLowerCase();
 function registrar(paso){
-  const q = new URLSearchParams(location.search);
-  if(q.has("prueba")) return;
-  const url = `/api/evento?prop=${encodeURIComponent(PROP_CLAVE && PROP_DATOS ? PROP_CLAVE : "general")}`
-    + `&paso=${paso}&flujo=${encodeURIComponent(flujo || "")}&desde=${encodeURIComponent((q.get("desde") || "").toLowerCase())}`;
+  if(!PROP_DATOS || new URLSearchParams(location.search).has("prueba")) return;
+  const url = `/api/evento?prop=${encodeURIComponent(PROP_CLAVE)}&paso=${paso}`;
   try{ fetch(url,{ keepalive:true, cache:"no-store" }).catch(()=>{ try{ navigator.sendBeacon && navigator.sendBeacon(url); }catch(e){} }); }
   catch(e){ try{ navigator.sendBeacon && navigator.sendBeacon(url); }catch(e2){} }
 }
+registrar("entro");
 function nuevaAsignacion(){ if(RESPONSABLE){ ASIGNADO = RESPONSABLE; } else { ASIGNADO = sorteo(); pedirTurno(); } }
 
 /* Estado: flujo elegido + respuestas en orden */
-const FLUJO_PROP = PROP ? (RESPONSABLE ? "anuncio" : "publicada") : null;
+const FLUJO_PROP = PROP ? (RESPONSABLE ? (PROP_DATOS.alquiler ? "alquilerProp" : "anuncio") : "publicada") : null;
 let flujo = FLUJO_PROP;
+const esAnuncio = ()=> flujo==="anuncio" || flujo==="alquilerProp";
 let historial = PROP ? [{ clave:"propiedad", valor:PROP }] : []; // [{clave, valor}]
-registrar("entro");
 
 const chat = document.getElementById("chat");
 const panel = document.getElementById("panel");
@@ -243,7 +264,7 @@ function siguientePaso(){
   const hechos = new Set(historial.map(h=>h.clave));
   const p = pasosActivos().find(p=>!hechos.has(p.clave));
   if(p) return p;
-  if(!hechos.has("nombre")) return flujo==="anuncio"
+  if(!hechos.has("nombre")) return esAnuncio()
     ? { clave:"nombre", pregunta:"Por último, ¿cómo te llamás?", texto:"Tu nombre" }
     : { clave:"nombre", pregunta:"Por último, ¿cómo te llamás?", texto:"Tu nombre", saltear:"Prefiero no decirlo" };
   return null;
@@ -258,15 +279,16 @@ function burbuja(texto, quien, nuevo){
 
 function render(){
   chat.innerHTML = ""; panel.innerHTML = "";
-  if(flujo==="anuncio"){
+  if(esAnuncio()){
     burbuja("¡Hola! Gracias por tu interés. Te hago dos preguntas rápidas y te paso con "+ASIGNADO.nombre+", que te va a responder por WhatsApp.", "ella", historial.length<=1);
+    if(PROP_DATOS.info) burbuja(PROP_DATOS.info, "ella info", historial.length<=1);
   } else {
     burbuja("¡Hola! Somos Mundo Inmobiliario. Te hago un par de preguntas así tu consulta nos llega completa por WhatsApp.", "ella", !flujo);
     burbuja("¿Qué necesitás?", "ella", !flujo);
   }
 
   if(flujo){
-    if(flujo!=="anuncio") burbuja(FLUJOS[flujo].etiqueta, "vos");
+    if(!esAnuncio()) burbuja(FLUJOS[flujo].etiqueta, "vos");
     const pasos = [...pasosActivos(), { clave:"nombre", pregunta:"Por último, ¿cómo te llamás?" }];
     historial.forEach(h=>{
       const p = pasos.find(x=>x.clave===h.clave);
@@ -276,7 +298,7 @@ function render(){
   }
 
   if(!flujo){
-    opciones(Object.entries(FLUJOS).filter(([k])=>k!=="anuncio").map(([k,f])=>({ texto:f.etiqueta, accion:()=>{ flujo=k; historial=[]; registrar("eligio"); render(); } })));
+    opciones(Object.entries(FLUJOS).filter(([k])=>k!=="anuncio" && k!=="alquilerProp").map(([k,f])=>({ texto:f.etiqueta, accion:()=>{ flujo=k; historial=[]; render(); } })));
   } else {
     const p = siguientePaso();
     if(p){
@@ -291,7 +313,7 @@ function render(){
   requestAnimationFrame(()=>{ chat.scrollTop = chat.scrollHeight; });
 }
 
-function responder(clave, valor){ historial.push({ clave, valor }); if(clave==="nombre" || (flujo===FLUJO_PROP && ["pago","mudanza"].includes(clave))) registrar(clave); render(); }
+function responder(clave, valor){ historial.push({ clave, valor }); if(flujo===FLUJO_PROP){ const m={pago:"pago",mudanza:"mudanza",garantia:"pago",personas:"mudanza",nombre:"nombre"}; if(m[clave]) registrar(m[clave]); } render(); }
 
 function opciones(lista){
   const g = document.createElement("div");
@@ -326,7 +348,7 @@ function campo(p){
 }
 
 function mensajeWhatsApp(){
-  const lineas = flujo==="anuncio"
+  const lineas = esAnuncio()
     ? [`Hola ${ASIGNADO.nombre}, te escribo por ${origen}.`]
     : [`Hola ${ASIGNADO.nombre}, te escribo desde ${origen}.`, `Consulta: ${FLUJOS[flujo].titulo}`];
   historial.forEach(h=>{ if(h.clave!=="nombre" && h.valor) lineas.push(`${ROTULOS[h.clave]}: ${h.valor}`); });
@@ -340,7 +362,7 @@ function mostrarResumen(){
   const c = document.createElement("section"); c.className = "resumen nuevo";
   const h = document.createElement("h2"); h.textContent = "Tu consulta";
   const dl = document.createElement("dl");
-  const filas = [...(flujo==="anuncio" ? [] : [["Consulta", FLUJOS[flujo].titulo]]), ...historial.filter(x=>x.valor).map(x=>[ROTULOS[x.clave], x.valor])];
+  const filas = [...(esAnuncio() ? [] : [["Consulta", FLUJOS[flujo].titulo]]), ...historial.filter(x=>x.valor).map(x=>[ROTULOS[x.clave], x.valor])];
   filas.forEach(([k,v])=>{ const dt=document.createElement("dt"); dt.textContent=k; const dd=document.createElement("dd"); dd.textContent=v; dl.append(dt,dd); });
   c.append(h, dl); chat.appendChild(c);
 

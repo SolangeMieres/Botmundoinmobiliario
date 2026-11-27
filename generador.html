@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de links</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{ --bordo:#5a0f1c; --bordo2:#7a1526; --oro:#d9a94e; --crema:#faf6ef; --tinta:#2a1d1d; --gris:#7a6e6a; --borde:#e6dccd; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--crema); color:var(--tinta); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header{ background:var(--bordo); color:#fff; padding:18px 16px; }
+  header h1{ margin:0; font:600 22px Georgia,serif; color:var(--oro); }
+  header p{ margin:4px 0 0; font-size:14px; opacity:.85; }
+  main{ max-width:640px; margin:0 auto; padding:20px 16px 40px; }
+  label{ display:block; font-weight:600; margin:18px 0 6px; }
+  .ayuda{ font-weight:400; color:var(--gris); font-size:13.5px; }
+  input,textarea{ width:100%; min-width:0; padding:11px 12px; border:1px solid var(--borde); border-radius:10px; font:inherit; background:#fff; }
+  textarea{ min-height:120px; resize:vertical; }
+  .tipo{ display:flex; gap:10px; }
+  .tipo button{ flex:1; padding:11px; border-radius:999px; border:1.5px solid var(--bordo); background:#fff; color:var(--bordo); font-weight:600; font-size:15px; font-family:inherit; cursor:pointer; }
+  .tipo button[aria-pressed="true"]{ background:var(--bordo); color:#fff; }
+  .salida{ margin-top:26px; padding:16px; border:1.5px solid var(--oro); border-radius:14px; background:#fff; }
+  .salida h2{ margin:0 0 8px; font:600 17px Georgia,serif; color:var(--bordo); }
+  .link{ word-break:break-all; font-size:13px; color:var(--gris); background:var(--crema); padding:10px; border-radius:8px; }
+  .acciones{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .acciones button,.acciones a{ padding:11px 16px; border-radius:999px; border:0; background:var(--bordo); color:#fff; font-weight:600; font-size:15px; font-family:inherit; text-decoration:none; cursor:pointer; }
+  .acciones a{ background:#fff; color:var(--bordo); border:1.5px solid var(--bordo); }
+  .ok{ color:#2e7d32; font-size:14px; min-height:20px; margin-top:8px; }
+  .falta{ color:var(--gris); font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Generador de links para anuncios</h1>
+  <p>Completá los datos y pegá el link en el anuncio de Meta (objetivo Tráfico).</p>
+</header>
+<main>
+  <label>Tipo</label>
+  <div class="tipo" role="group" aria-label="Tipo de operación">
+    <button type="button" data-t="alquiler" aria-pressed="true">Alquiler</button>
+    <button type="button" data-t="venta" aria-pressed="false">Venta</button>
+  </div>
+  <p class="ayuda" id="ayudaTipo">El bot va a preguntar: garantía y cuántas personas.</p>
+
+  <label for="p">Propiedad <span class="ayuda">— así le llega a Andrea en el WhatsApp</span></label>
+  <input id="p" maxlength="160" placeholder="Ej: PH 2 ambientes · Castelli 1754, San Martín">
+
+  <label for="precio">Precio <span class="ayuda">— opcional</span></label>
+  <input id="precio" maxlength="80" placeholder="Ej: $450.000 por mes">
+
+  <label for="i">Datos que ve la persona antes de las preguntas</label>
+  <textarea id="i" maxlength="600" placeholder="📍 Castelli 1754, San Martín (cerca de zona Lourdes)
+✅ Sin expensas · Patio propio de 20 m²
+👥 Máximo 2 personas
+📄 Requisitos: garantía propietaria o seguro de caución FINAER"></textarea>
+  <p class="ayuda">Una línea por dato. Poné lo que más te preguntan: dónde queda, requisitos, máximo de personas.</p>
+
+  <section class="salida" aria-live="polite">
+    <h2>Link para el anuncio</h2>
+    <p class="falta" id="falta">Completá al menos “Propiedad”.</p>
+    <div class="link" id="link" hidden></div>
+    <div class="acciones" id="acciones" hidden>
+      <button type="button" id="copiar">Copiar link</button>
+      <a id="probar" target="_blank" rel="noopener">Probar (no suma al contador)</a>
+    </div>
+    <p class="ok" id="ok"></p>
+  </section>
+</main>
+<script>
+let tipo = "alquiler";
+const $ = id => document.getElementById(id);
+const base = location.origin + "/";
+document.querySelectorAll(".tipo button").forEach(b => b.onclick = () => {
+  tipo = b.dataset.t;
+  document.querySelectorAll(".tipo button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("ayudaTipo").textContent = tipo === "alquiler" ? "El bot va a preguntar: garantía y cuántas personas." : "El bot va a preguntar: opción de compra y tiempo de mudanza.";
+  armar();
+});
+function armar(){
+  const p = $("p").value.trim();
+  $("ok").textContent = "";
+  if(!p){ $("falta").hidden = false; $("link").hidden = true; $("acciones").hidden = true; return; }
+  const q = new URLSearchParams({ desde:"anuncio", t:tipo, p });
+  if($("precio").value.trim()) q.set("precio", $("precio").value.trim());
+  if($("i").value.trim()) q.set("i", $("i").value.trim());
+  const url = base + "?" + q.toString();
+  $("falta").hidden = true; $("link").hidden = false; $("acciones").hidden = false;
+  $("link").textContent = url;
+  $("probar").href = url + "&prueba=1";
+}
+["p","precio","i"].forEach(id => $(id).addEventListener("input", armar));
+$("copiar").onclick = async () => {
+  try { await navigator.clipboard.writeText($("link").textContent); $("ok").textContent = "¡Copiado! Pegalo en el anuncio."; }
+  catch(e){ $("ok").textContent = "No se pudo copiar solo: seleccioná el link y copialo a mano."; }
+};
+</script>
+</body>
+</html>
