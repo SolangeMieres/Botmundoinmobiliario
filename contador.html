@@ -71,8 +71,8 @@ const NOMBRES = {
   "balbin":"Balbín 2566 1° B · Alquiler"
 };
 let EXTRA = {};
-const PASOS_ALQ = ["Entraron al bot","Respondieron la garantía","Respondieron cuántas personas","Dejaron su nombre","Tocaron “Enviar por WhatsApp”"];
-const PASOS = ["Entraron al bot","Respondieron la opción de compra","Respondieron el tiempo de mudanza","Dejaron su nombre","Tocaron “Enviar por WhatsApp”"];
+const PASOS_ALQ = ["Entraron al bot","Respondieron la garantía","Respondieron cuántas personas","Dejaron su nombre","Dejaron su teléfono","Tocaron “Enviar por WhatsApp”"];
+const PASOS = ["Entraron al bot","Respondieron la opción de compra","Respondieron el tiempo de mudanza","Dejaron su nombre","Dejaron su teléfono","Tocaron “Enviar por WhatsApp”"];
 const lista = document.getElementById("lista");
 
 function tarjeta(clave, valores){
@@ -94,10 +94,10 @@ function tarjeta(clave, valores){
     br.appendChild(i2); d.append(f, br); t.appendChild(d);
   });
   const r = document.createElement("p"); r.className = "resumen";
-  const ent = nums[0] || 0, wa = nums[4] || 0;
+  const ent = nums[0] || 0, wa = nums[5] || 0;
   r.innerHTML = !ent ? "Todavía no entró nadie desde el anuncio."
     : ent < 30 ? "Todavía hay pocos datos para sacar conclusiones. Con 30 personas o más, acá vas a ver el porcentaje."
-    : `De cada 100 personas que entran, <strong>${Math.round(wa/ent*100)}</strong> tocan “Enviar por WhatsApp”.`;
+    : `De ${ent.toLocaleString("es-AR")} personas que entraron, <strong>${wa.toLocaleString("es-AR")}</strong> tocaron “Enviar por WhatsApp” (${(wa/ent*100).toLocaleString("es-AR",{maximumFractionDigits:1})} %).`;
   t.appendChild(r);
   return t;
 }

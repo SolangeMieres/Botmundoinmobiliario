@@ -334,7 +334,7 @@ function guardarConsulta(envio){
     nombre:r.nombre||"", telefono:r.telefono||"", whatsapp:!!envio };
   try{ fetch("/api/consulta", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(datos), keepalive:true }).catch(()=>{}); }catch(e){}
 }
-function responder(clave, valor){ historial.push({ clave, valor }); if(clave==="telefono") guardarConsulta(false); if(flujo===FLUJO_PROP){ const m={pago:"pago",mudanza:"mudanza",garantia:"pago",personas:"mudanza",nombre:"nombre"}; if(m[clave]) registrar(m[clave]); } render(); }
+function responder(clave, valor){ historial.push({ clave, valor }); if(clave==="telefono") guardarConsulta(false); if(flujo===FLUJO_PROP){ const m={pago:"pago",mudanza:"mudanza",garantia:"pago",personas:"mudanza",nombre:"nombre",telefono:"telefono"}; if(m[clave]) registrar(m[clave]); } render(); }
 
 function opciones(lista){
   const g = document.createElement("div");
