@@ -90,6 +90,19 @@
     font:inherit; font-size:14px; font-weight:600; color:var(--gris);
     background:none; border:0; padding:6px 2px; cursor:pointer; text-decoration:underline; text-underline-offset:3px;
   }
+  /* Formulario de una sola pantalla para los anuncios */
+  .form{ background:#fff; border:1px solid var(--linea); border-radius:18px; padding:16px; display:flex; flex-direction:column; gap:14px; }
+  .form h1{ font-family:'DM Serif Display',Georgia,serif; font-weight:400; font-size:21px; line-height:1.2; color:var(--bordo); margin:0; }
+  .form .datos{ white-space:pre-line; font-size:15px; line-height:1.5; margin:0; padding:10px 12px; background:var(--papel); border-radius:12px; }
+  .form fieldset{ border:0; margin:0; padding:0; }
+  .form legend,.form label{ font-weight:700; font-size:15px; margin-bottom:7px; display:block; padding:0; }
+  .form .chip{ font-size:14px; min-height:40px; padding:7px 13px; }
+  .panel:empty{ display:none; }
+  .form .chip[aria-pressed="true"]{ background:var(--bordo); color:#fff; }
+  .form input{ width:100%; font:inherit; font-size:16px; color:var(--tinta); background:#fff; border:1.5px solid var(--linea); border-radius:14px; padding:11px 14px; min-height:48px; }
+  .form .boton{ width:100%; min-height:54px; font-size:17px; }
+  .form .falta{ color:#A01C1C; font-size:14px; margin:0; min-height:0; }
+  .form .privado{ font-size:12.5px; color:var(--gris); margin:0; text-align:center; }
   .aviso{ font-size:13px; color:var(--gris); text-align:center; margin:0; }
 </style>
 </head>
@@ -288,9 +301,13 @@ function burbuja(texto, quien, nuevo){
   chat.appendChild(d);
 }
 
+let formEnviado = false;
 function render(){
   chat.innerHTML = ""; panel.innerHTML = "";
-  if(esAnuncio()){
+  if(esAnuncio() && !formEnviado){ renderFormulario(); return; }
+  if(esAnuncio() && formEnviado){
+    /* después del formulario: solo la confirmación */
+  } else if(esAnuncio()){
     burbuja("¡Hola! Gracias por tu interés. Te hago dos preguntas rápidas y te paso con "+ASIGNADO.nombre+", que te va a responder por WhatsApp.", "ella", historial.length<=1);
     if(PROP_DATOS.info) burbuja(PROP_DATOS.info, "ella info", historial.length<=1);
   } else {
@@ -298,7 +315,7 @@ function render(){
     burbuja("¿Qué necesitás?", "ella", !flujo);
   }
 
-  if(flujo){
+  if(flujo && !(esAnuncio() && formEnviado)){
     if(!esAnuncio()) burbuja(FLUJOS[flujo].etiqueta, "vos");
     const pasos = [...pasosActivos(), { clave:"nombre", pregunta: esAnuncio() ? "¿Cómo te llamás?" : "Por último, ¿cómo te llamás?" }, { clave:"telefono", pregunta:"¿A qué número de celular te podemos escribir?" }];
     historial.forEach(h=>{
@@ -319,7 +336,7 @@ function render(){
     } else {
       mostrarResumen();
     }
-    pie();
+    if(!(esAnuncio() && formEnviado)) pie();
   }
   requestAnimationFrame(()=>{ chat.scrollTop = chat.scrollHeight; });
 }
@@ -335,6 +352,49 @@ function guardarConsulta(envio){
   try{ fetch("/api/consulta", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(datos), keepalive:true }).catch(()=>{}); }catch(e){}
 }
 function responder(clave, valor){ historial.push({ clave, valor }); if(clave==="telefono") guardarConsulta(false); if(flujo===FLUJO_PROP){ const m={pago:"pago",mudanza:"mudanza",garantia:"pago",personas:"mudanza",nombre:"nombre",telefono:"telefono"}; if(m[clave]) registrar(m[clave]); } render(); }
+
+/* Anuncios: todo en una pantalla, como el formulario de Meta. Al tocar "Enviar" la consulta ya queda guardada. */
+function renderFormulario(){
+  const f = document.createElement("form"); f.className = "form nuevo"; f.noValidate = true;
+  const h = document.createElement("h1"); h.textContent = PROP_DATOS.texto; f.appendChild(h);
+  if(PROP_DATOS.info){ const d = document.createElement("p"); d.className = "datos"; d.textContent = PROP_DATOS.info; f.appendChild(d); }
+  const elegido = {};
+  pasosActivos().filter(p=>p.opciones).forEach(p=>{
+    const fs = document.createElement("fieldset");
+    const lg = document.createElement("legend"); lg.textContent = p.pregunta; fs.appendChild(lg);
+    const g = document.createElement("div"); g.className = "opciones";
+    p.opciones.forEach(o=>{
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = o; b.setAttribute("aria-pressed","false");
+      b.onclick = ()=>{ if(!elegido[p.clave]){ const m={pago:"pago",mudanza:"mudanza",garantia:"pago",personas:"mudanza"}; if(m[p.clave]) registrar(m[p.clave]); }
+        elegido[p.clave] = o; g.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", x===b)); err.textContent = ""; };
+      g.appendChild(b);
+    });
+    fs.appendChild(g); f.appendChild(fs);
+  });
+  const mk = (id, txt, tipo, auto, ph)=>{ const w = document.createElement("div"); const l = document.createElement("label"); l.htmlFor = id; l.textContent = txt;
+    const i = document.createElement("input"); i.id = id; i.name = auto; i.type = tipo; i.autocomplete = auto; i.placeholder = ph; i.maxLength = 80;
+    if(tipo==="tel") i.inputMode = "tel"; w.append(l, i); f.appendChild(w); return i; };
+  const iNom = mk("f-nombre", "Nombre", "text", "name", "Tu nombre");
+  const iTel = mk("f-tel", "Celular (WhatsApp)", "tel", "tel", "Ej: 11 2345-6789");
+  const err = document.createElement("p"); err.className = "falta"; err.setAttribute("role","alert");
+  const b = document.createElement("button"); b.type = "submit"; b.className = "boton"; b.textContent = "Quiero que me contacten";
+  const pr = document.createElement("p"); pr.className = "privado"; pr.textContent = `Te escribe ${ASIGNADO.nombre}, de Mundo Inmobiliario. Usamos tus datos solo para esta consulta.`;
+  f.append(err, b, pr);
+  f.onsubmit = ev=>{
+    ev.preventDefault();
+    const faltan = pasosActivos().filter(p=>p.opciones && !elegido[p.clave]);
+    const dig = iTel.value.replace(/\D/g,"").length;
+    if(faltan.length){ err.textContent = "Elegí una opción en: " + faltan.map(p=>p.pregunta.replace(/[¿?]/g,"")).join(" y ") + "."; return; }
+    if(iNom.value.trim().length < 2){ err.textContent = "Escribí tu nombre."; iNom.focus(); return; }
+    if(dig < 8 || dig > 15){ err.textContent = "Revisá el celular: tiene que tener código de área y número."; iTel.focus(); return; }
+    pasosActivos().filter(p=>p.opciones).forEach(p=>historial.push({ clave:p.clave, valor:elegido[p.clave] }));
+    historial.push({ clave:"nombre", valor:iNom.value.trim() }, { clave:"telefono", valor:iTel.value.trim() });
+    registrar("nombre"); registrar("telefono");
+    guardarConsulta(false);
+    formEnviado = true; render();
+  };
+  chat.appendChild(f);
+}
 
 function opciones(lista){
   const g = document.createElement("div");
@@ -381,6 +441,11 @@ function mensajeWhatsApp(){
 }
 
 function mostrarResumen(){
+  if(esAnuncio()){
+    const nom = (respuestas().nombre||"").split(" ")[0];
+    burbuja(`¡Gracias${nom ? ", "+nom : ""}! Ya recibimos tus datos. ${ASIGNADO.nombre} te va a escribir por WhatsApp a la brevedad.`, "ella", true);
+    burbuja(`Si querés adelantarte, mandale tu consulta ahora con el botón de abajo.`, "ella", true);
+  } else
   burbuja(`¡Listo! Revisá tu consulta y enviala por WhatsApp. Te va a responder ${ASIGNADO.nombre}, de nuestro equipo.`, "ella", true);
   const c = document.createElement("section"); c.className = "resumen nuevo";
   const h = document.createElement("h2"); h.textContent = "Tu consulta";
