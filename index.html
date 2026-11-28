@@ -243,7 +243,15 @@ function registrar(paso){
   try{ fetch(url,{ keepalive:true, cache:"no-store" }).catch(()=>{ try{ navigator.sendBeacon && navigator.sendBeacon(url); }catch(e){} }); }
   catch(e){ try{ navigator.sendBeacon && navigator.sendBeacon(url); }catch(e2){} }
 }
-registrar("entro");
+/* "Entró" cuenta solo cuando la página se ve de verdad (no si la app la precarga ni si es un robot de Meta). */
+(function(){
+  if(/facebookexternalhit|Facebot|bot|crawler|spider|preview/i.test(navigator.userAgent)) return;
+  let hecho = false;
+  const contar = ()=>{ if(hecho || document.visibilityState !== "visible" || document.prerendering) return; hecho = true; setTimeout(()=>registrar("entro"), 1500); };
+  document.addEventListener("visibilitychange", contar);
+  document.addEventListener("prerenderingchange", contar);
+  contar();
+})();
 function nuevaAsignacion(){ if(RESPONSABLE){ ASIGNADO = RESPONSABLE; } else { ASIGNADO = sorteo(); pedirTurno(); } }
 
 /* Estado: flujo elegido + respuestas en orden */
