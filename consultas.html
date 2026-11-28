@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consultas del bot</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{ --bordo:#5a0f1c; --oro:#d9a94e; --crema:#faf6ef; --tinta:#2a1d1d; --gris:#7a6e6a; --borde:#e6dccd; --verde:#1a7f37; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--crema); color:var(--tinta); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header{ background:var(--bordo); color:#fff; padding:18px 16px; }
+  header h1{ margin:0; font:600 22px Georgia,serif; color:var(--oro); }
+  header p{ margin:4px 0 0; font-size:14px; opacity:.85; }
+  main{ max-width:760px; margin:0 auto; padding:18px 16px 40px; }
+  .login{ display:flex; gap:8px; flex-wrap:wrap; }
+  .login input{ flex:1; min-width:0; padding:11px 12px; border:1px solid var(--borde); border-radius:10px; font:inherit; }
+  button{ font:inherit; cursor:pointer; }
+  .btn{ padding:10px 16px; border-radius:999px; border:0; background:var(--bordo); color:#fff; font-weight:600; }
+  .btn.sec{ background:#fff; color:var(--bordo); border:1.5px solid var(--bordo); }
+  .tabs{ display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 12px; }
+  .tabs button{ padding:8px 14px; border-radius:999px; border:1.5px solid var(--bordo); background:#fff; color:var(--bordo); font-weight:600; font-size:14px; }
+  .tabs button[aria-pressed="true"]{ background:var(--bordo); color:#fff; }
+  .barra{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+  .barra p{ margin:0; color:var(--gris); font-size:14px; }
+  .card{ background:#fff; border:1px solid var(--borde); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .top{ display:flex; justify-content:space-between; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .nombre{ font-weight:700; font-size:17px; }
+  .fecha{ color:var(--gris); font-size:13px; }
+  .resp{ margin:8px 0; font-size:14.5px; }
+  .resp b{ color:var(--bordo); }
+  .pie{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+  .wa{ color:#fff; background:var(--verde); padding:8px 14px; border-radius:999px; text-decoration:none; font-weight:600; font-size:14px; }
+  .estado{ font-size:13px; padding:4px 10px; border-radius:999px; }
+  .si{ background:#e3f1e3; color:var(--verde); }
+  .no{ background:#fff4d6; color:#8a5a00; }
+  .aviso{ color:var(--gris); }
+  .error{ color:#a01c1c; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Consultas del bot</h1>
+  <p>Todas las personas que completaron el bot desde un anuncio, separadas por propiedad.</p>
+</header>
+<main>
+  <form class="login" id="login">
+    <input id="clave" type="password" placeholder="Clave" aria-label="Clave" autocomplete="current-password">
+    <button class="btn" type="submit">Ver consultas</button>
+  </form>
+  <p id="msg" class="aviso"></p>
+  <div id="app" hidden>
+    <div class="tabs" id="tabs" role="group" aria-label="Propiedad"></div>
+    <div class="barra"><p id="resumen"></p><div><button class="btn sec" id="csv" type="button">Descargar Excel (CSV)</button> <button class="btn sec" id="recargar" type="button">Actualizar</button></div></div>
+    <div id="lista"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let todas = [], actual = null, clave = "";
+try { clave = localStorage.getItem("clave_consultas") || ""; } catch(e){}
+$("clave").value = clave;
+
+function waLink(t){
+  let d = String(t).replace(/\D/g, "");
+  if(d.startsWith("54")) d = d.startsWith("549") ? d : "549" + d.slice(2);
+  else { d = d.replace(/^0/, ""); d = "549" + d.replace(/^(\d{2,4})15/, "$1"); }
+  return "https://wa.me/" + d;
+}
+const fecha = iso => new Date(iso).toLocaleString("es-AR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", hour12:false, timeZone:"America/Argentina/Buenos_Aires" });
+
+async function cargar(){
+  $("msg").textContent = "Cargando…"; $("msg").className = "aviso";
+  try{
+    const r = await fetch("/api/consulta?clave=" + encodeURIComponent(clave), { cache:"no-store" });
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.error || "Error");
+    try { localStorage.setItem("clave_consultas", clave); } catch(e){}
+    todas = d; $("msg").textContent = ""; $("login").hidden = true; $("app").hidden = false;
+    pintarTabs();
+  }catch(e){
+    $("msg").textContent = e.message === "Clave incorrecta" ? "La clave no es correcta." : "No se pudo cargar: " + e.message; $("msg").className = "error";
+  }
+}
+function grupos(){
+  const g = {};
+  todas.forEach(c => { (g[c.propiedad] = g[c.propiedad] || []).push(c); });
+  return g;
+}
+function pintarTabs(){
+  const g = grupos(); const nombres = Object.keys(g);
+  $("tabs").innerHTML = "";
+  if(!nombres.length){ $("lista").innerHTML = '<p class="aviso">Todavía no hay consultas guardadas.</p>'; $("resumen").textContent = ""; return; }
+  if(!actual || !g[actual]) actual = nombres[0];
+  nombres.forEach(n => {
+    const b = document.createElement("button"); b.type = "button";
+    b.textContent = `${n} (${g[n].length})`; b.setAttribute("aria-pressed", n === actual);
+    b.onclick = () => { actual = n; pintarTabs(); };
+    $("tabs").appendChild(b);
+  });
+  pintarLista(g[actual]);
+}
+function pintarLista(lista){
+  const sin = lista.filter(c => !c.whatsapp).length;
+  $("resumen").textContent = `${lista.length} consultas · ${sin} no enviaron el WhatsApp`;
+  $("lista").innerHTML = "";
+  lista.forEach(c => {
+    const card = document.createElement("article"); card.className = "card";
+    const top = document.createElement("div"); top.className = "top";
+    const n = document.createElement("span"); n.className = "nombre"; n.textContent = c.nombre || "(sin nombre)";
+    const f = document.createElement("span"); f.className = "fecha"; f.textContent = fecha(c.fecha);
+    top.append(n, f);
+    const resp = document.createElement("div"); resp.className = "resp";
+    (c.respuestas || []).forEach(([k, v]) => { const p = document.createElement("div"); const b = document.createElement("b"); b.textContent = k + ": "; p.append(b, document.createTextNode(v)); resp.appendChild(p); });
+    const tel = document.createElement("div"); const bt = document.createElement("b"); bt.textContent = "Teléfono: "; tel.append(bt, document.createTextNode(c.telefono)); resp.appendChild(tel);
+    const pie = document.createElement("div"); pie.className = "pie";
+    const a = document.createElement("a"); a.className = "wa"; a.href = waLink(c.telefono); a.target = "_blank"; a.rel = "noopener"; a.textContent = "Escribir por WhatsApp";
+    const e = document.createElement("span"); e.className = "estado " + (c.whatsapp ? "si" : "no");
+    e.textContent = c.whatsapp ? "Te escribió por WhatsApp" : "No envió el WhatsApp: escribile vos";
+    pie.append(a, e);
+    card.append(top, resp, pie); $("lista").appendChild(card);
+  });
+}
+$("login").onsubmit = ev => { ev.preventDefault(); clave = $("clave").value.trim(); if(clave) cargar(); };
+$("recargar").onclick = cargar;
+$("csv").onclick = () => {
+  const lista = grupos()[actual] || [];
+  const preguntas = [...new Set(lista.flatMap(c => (c.respuestas || []).map(r => r[0])))];
+  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const filas = [["Fecha", "Nombre", "Teléfono", ...preguntas, "Envió WhatsApp", "Propiedad"].map(esc).join(",")];
+  lista.forEach(c => { const m = Object.fromEntries(c.respuestas || []); filas.push([fecha(c.fecha), c.nombre, c.telefono, ...preguntas.map(p => m[p] || ""), c.whatsapp ? "Sí" : "No", c.propiedad].map(esc).join(",")); });
+  const blob = new Blob(["﻿" + filas.join("\n")], { type:"text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "consultas_" + (actual || "bot").replace(/[^\w]+/g, "_").slice(0, 40) + ".csv"; a.click();
+};
+if(clave) cargar();
+</script>
+</body>
+</html>
